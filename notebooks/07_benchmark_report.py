@@ -77,3 +77,12 @@ environment = {
 with open(os.path.join(out, "environment.json"), "w") as handle:
     handle.write(json.dumps(environment, indent=2) + "\n")
 print(report.markdown(summary))
+
+# COMMAND ----------
+# MAGIC %md
+# MAGIC ## Every timed run
+# MAGIC The files above stay in the Git folder. This prints the same rows, to copy them without write access to GitHub.
+
+# COMMAND ----------
+with open(os.path.join(out, "runs.csv")) as handle:
+    print(handle.read())
