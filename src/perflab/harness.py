@@ -12,6 +12,7 @@ import logging
 import time
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 
 from pyspark.sql import SparkSession
 
@@ -76,7 +77,7 @@ def run_experiment(spark: SparkSession, cfg: LabConfig, experiment: Experiment, 
         repetition = round_no - cfg.warmups + 1
         for variant in rotation(experiment.variants, round_no):
             before = probe.last_stage() if probe else -1
-            started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            started_at = datetime.now(UTC).isoformat(timespec="milliseconds")
             seconds, result = _execute(spark, cfg, variant)
             expected = expected or result
             if result != expected:

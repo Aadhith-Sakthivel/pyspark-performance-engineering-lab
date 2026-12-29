@@ -32,22 +32,28 @@ print(f"{len(runs)} timed runs, every variant returned the same result as its ba
 # COMMAND ----------
 # MAGIC %md
 # MAGIC ## What the platform recorded
-# MAGIC `system.query.history` has the measured shuffle and spill of each query, if the workspace exposes it. It can lag by some minutes.
+# MAGIC `system.query.history` has the task time of each query, if the workspace exposes it. It can lag by some minutes.
+# MAGIC
+# MAGIC Queries are matched to runs by start time. Runs shorter than a second cannot be matched safely, so this covers the three experiments with longer runs. The shuffle and spill columns are left out because Free Edition reports them as zero, even for a sort-merge join of 30 million rows.
 
 # COMMAND ----------
 history = f"""
-SELECT b.experiment, b.variant,
-       COUNT(*) AS queries,
-       ROUND(AVG(q.total_task_duration_ms) / 1000, 1) AS avg_task_seconds,
-       ROUND(AVG(q.shuffle_read_bytes) / 1048576, 1) AS avg_shuffle_mb,
-       ROUND(AVG(q.spilled_local_bytes) / 1048576, 1) AS avg_spill_mb,
-       ROUND(AVG(q.read_files), 0) AS avg_files_read
-FROM {cfg.table(store.TABLE)} b
-JOIN system.query.history q
-  ON q.start_time >= CAST(b.started_at AS TIMESTAMP)
- AND q.start_time < CAST(b.started_at AS TIMESTAMP) + MAKE_DT_INTERVAL(0, 0, 0, b.seconds)
- AND q.executed_by = current_user()
-GROUP BY ALL ORDER BY b.experiment, b.variant
+WITH matched AS (
+  SELECT b.experiment, b.variant, b.repetition, b.seconds,
+         SUM(q.total_task_duration_ms) / 1000 AS task_seconds
+  FROM {cfg.table(store.TABLE)} b
+  JOIN system.query.history q
+    ON q.start_time >= CAST(b.started_at AS TIMESTAMP)
+   AND q.start_time < CAST(b.started_at AS TIMESTAMP) + MAKE_DT_INTERVAL(0, 0, 0, b.seconds)
+   AND q.executed_by = current_user()
+  WHERE b.experiment IN ('skewed_join', 'coalesce_upstream', 'partition_count')
+  GROUP BY ALL
+)
+SELECT experiment, variant, COUNT(*) AS runs,
+       ROUND(MEDIAN(seconds), 1) AS median_s,
+       ROUND(MEDIAN(task_seconds), 1) AS median_task_s,
+       ROUND(MEDIAN(task_seconds) / MEDIAN(seconds), 1) AS tasks_at_once
+FROM matched GROUP BY ALL ORDER BY experiment, median_s DESC
 """
 try:
     display(spark.sql(history))
