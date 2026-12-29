@@ -34,7 +34,7 @@ print(f"{len(runs)} timed runs, every variant returned the same result as its ba
 # MAGIC ## What the platform recorded
 # MAGIC `system.query.history` has the task time of each query, if the workspace exposes it. It can lag by some minutes.
 # MAGIC
-# MAGIC Queries are matched to runs by start time. Runs shorter than a second cannot be matched safely, so this covers the three experiments with longer runs. The shuffle and spill columns are left out because Free Edition reports them as zero, even for a sort-merge join of 30 million rows.
+# MAGIC Queries are matched to runs by start time. Runs shorter than a second cannot be matched safely, so this covers the three experiments with longer runs. The shuffle column is left out because it was zero in this workspace, while the query profile showed 1.40 GB shuffled, all read locally.
 
 # COMMAND ----------
 history = f"""

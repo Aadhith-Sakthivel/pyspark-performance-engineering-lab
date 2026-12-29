@@ -1,0 +1,40 @@
+{
+  "where": "Databricks Free Edition, serverless notebook compute",
+  "spark": "4.2.0",
+  "python": "3.12.3",
+  "profile": "databricks",
+  "warmups": 1,
+  "repetitions": 5,
+  "tables": [
+    {
+      "table": "transactions",
+      "rows": 30300000,
+      "files": 32,
+      "size_mb": 923.4
+    },
+    {
+      "table": "transactions_small_files",
+      "rows": 30300000,
+      "files": 2000,
+      "size_mb": 1060.6
+    },
+    {
+      "table": "transactions_compacted",
+      "rows": 30300000,
+      "files": 17,
+      "size_mb": 966.0
+    },
+    {
+      "table": "accounts",
+      "rows": 3000000,
+      "files": 8,
+      "size_mb": 101.4
+    },
+    {
+      "table": "merchants",
+      "rows": 20000,
+      "files": 8,
+      "size_mb": 0.1
+    }
+  ]
+}

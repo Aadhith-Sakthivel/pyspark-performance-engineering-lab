@@ -15,33 +15,89 @@ A fictional payments company has a transaction pipeline that takes too long, alt
 
 ## Results
 
-### Local run
+### Databricks run
 
-Run on 29 December 2026 in Spark local mode with 4 cores and 8.08 million transactions. Each variant ran five times after a warm-up. The verdict is "faster" only if its slowest run beat the baseline's fastest run.
+Run on 29 December 2026 on Databricks Free Edition, serverless compute, with 30.3 million transactions. Each variant ran five times after a warm-up. The verdict is "faster" only if its slowest run beat the baseline's fastest run.
 
-![Baseline and optimized run times](results/local/chart.png)
+![Baseline and optimized run times on Databricks](results/databricks/chart.png)
 
 | Experiment | Baseline | Optimized | Median, s | Verdict |
 |---|---|---|---:|---|
-| Late filter | Deduplicate a year, then keep one month | Keep the month first | 10.20 to 1.38 | 7.4x speedup |
-| Python UDF | Rule as a Python UDF | Rule as a `CASE` expression | 6.15 to 1.72 | 3.6x speedup |
-| Repeated scans | One query per metric, joined | One pass, days counted as bits | 7.27 to 3.61 | 2.0x speedup |
-| Coalesce or repartition | `coalesce(1)` | `repartition(1)` | 21.80 to 12.32 | 1.8x speedup |
-| Partition count | `repartition(2000)` | No repartition | 8.77 to 4.99 | 1.8x speedup |
-| Join strategy | Forced sort-merge join | Hint removed, Spark broadcasts | 5.50 to 3.47 | 1.6x speedup |
-| Small files | 1,500 files | After `OPTIMIZE` | 1.79 to 1.28 | 1.4x speedup |
-| Skewed join | Repartition on the skewed key | Repartition removed | 10.97 to 9.81 | No clear difference |
-| Filter pushdown (control) | Filter after the join | Filter before the join | 0.85 to 0.77 | No clear difference |
+| Python UDF | Rule as a Python UDF | Rule as a `CASE` expression | 22.64 to 0.70 | 32.1x speedup |
+| Late filter | Deduplicate a year, then keep one month | Keep the month first | 3.98 to 0.86 | 4.6x speedup |
+| Partition count | `repartition(2000)` | No repartition | 5.14 to 1.14 | 4.5x speedup |
+| Join strategy | Forced sort-merge join | Hint removed, Spark broadcasts | 3.32 to 0.84 | 3.9x speedup |
+| Coalesce or repartition | `coalesce(1)` | `repartition(1)` | 24.44 to 6.33 | 3.9x speedup |
+| Skewed join | Repartition on the skewed key | Repartition removed | 24.97 to 7.86 | 3.2x speedup |
+| Repeated scans | One query per metric, joined | One pass, days counted as bits | 1.71 to 1.01 | 1.7x speedup |
+| Small files | 2,000 files | 17 files after `OPTIMIZE` | 0.70 to 0.48 | 1.5x speedup |
+| Filter pushdown (control) | Filter after the join | Filter before the join | 0.60 to 0.60 | No clear difference |
 
-All 24 variants are in [`summary.md`](results/local/summary.md) and all 120 timed runs in [`runs.csv`](results/local/runs.csv), with shuffle, spill and task times.
+All 24 variants are in [`summary.md`](results/databricks/summary.md) and all 120 timed runs in [`runs.csv`](results/databricks/runs.csv). [Screenshots](#screenshots) are below.
+
+### Local run
+
+The same code on the same day in Spark local mode, with 4 cores and 8.08 million transactions. Local runs also record shuffle, spill and task times for every run.
+
+| Experiment | Median, s | Verdict |
+|---|---:|---|
+| Late filter | 10.20 to 1.38 | 7.4x speedup |
+| Python UDF | 6.15 to 1.72 | 3.6x speedup |
+| Repeated scans | 7.27 to 3.61 | 2.0x speedup |
+| Coalesce or repartition | 21.80 to 12.32 | 1.8x speedup |
+| Partition count | 8.77 to 4.99 | 1.8x speedup |
+| Join strategy | 5.50 to 3.47 | 1.6x speedup |
+| Small files (1,500 files) | 1.79 to 1.28 | 1.4x speedup |
+| Skewed join | 10.97 to 9.81 | No clear difference |
+| Filter pushdown (control) | 0.85 to 0.77 | No clear difference |
+
+See the [chart](results/local/chart.png), [`summary.md`](results/local/summary.md) and [`runs.csv`](results/local/runs.csv).
 
 ### What did not go as expected
 
-- **Skew: the fix worked, but the job did not get faster.** Salting cut the slowest task from 6.0 to 2.6 seconds and removed 125 MB of spill. Total time did not improve, because the job also had to find the hot key, and with 4 cores the other tasks filled the wait.
-- **One scan was not faster than five.** The plan showed why: a distinct count of days shuffled 139 MB. Counting days as bits cut the shuffle to 6 MB, and that version was twice as fast as the baseline.
-- **Removing `repartition` was not the best option.** 32 partitions chosen by hand had the lowest median, 4.27 seconds against 4.99 with no repartition. Almost every merchant and day pair is its own group, so aggregating before the shuffle saves little.
-- **A pandas UDF was no faster than a plain Python UDF.** Spark 4.2 already sends plain UDF data through Arrow.
-- **Moving the filter by hand changed nothing.** Spark produced the same plan for both versions. A test checks this.
+- **The skewed join got faster on Databricks, but not because of the skew.** The [query profiles](#screenshots) show that both versions wrote 1,024 shuffle partitions. With the manual repartition, Spark read them as 1,031 small pieces. Without it, Spark combined them into 17. Total task time fell from 160.6 to 47.8 seconds. The extra 7 pieces suggest that Databricks split the hot partition even in the baseline.
+- **Locally, the same fix made no clear difference.** Salting cut the slowest task from 6.0 to 2.6 seconds, but with 4 cores the other tasks had filled the wait.
+- **Salting was not the best fix.** On Databricks it was 2.6x as fast as the baseline, but removing the repartition was better and is less code.
+- **One scan was hardly faster than five.** It was slower locally and 1.08x as fast on Databricks. The local plan showed why: a distinct count of days shuffled 139 MB. Counting days as bits cut that to 6 MB.
+- **`coalesce(1)` did the same work, one task at a time.** On Databricks both versions used about 24 seconds of task time. `repartition(1)` ran almost four tasks at once, and `coalesce(1)` ran one.
+- **Part of the join speedup is Photon.** The Databricks plan shows that the forced sort-merge join leaves Photon, the faster engine, for the join and the steps after it. The broadcast plan stays in it. So the 3.9x is not only the cost of the shuffle.
+- **A pandas UDF helped only on Databricks.** It was 2.9x as fast as a plain UDF there and no faster locally.
+- **Moving the filter by hand changed nothing.** Spark produced the same plan for both versions in both places. A test checks this.
+
+## Screenshots
+
+From the Databricks run on 29 December 2026.
+
+**The generated tables**
+
+![Row counts, file counts and sizes of the five tables](screenshots/01_tables.png)
+
+**Half of the rows land in one partition, and salting spreads them out**
+
+![Largest partition of 15.4 million rows before salting and 2.1 million after](screenshots/02_skew.png)
+
+**The plan of the forced sort-merge join**
+
+![Physical plan with a sort-merge join after two Photon shuffles](screenshots/03_plans.png)
+
+**Timings of the skewed join**
+
+![Fifteen timed runs of the skewed join and their medians](screenshots/04_skew_results.png)
+
+**The benchmark report, first 14 of 24 variants**
+
+![Medians, ranges and speedups by variant](screenshots/05_benchmark_report.png)
+
+**Task time recorded by Databricks in `system.query.history`**
+
+![Run time, task time and tasks at once for three experiments](screenshots/06_query_history.png)
+**Query profile of the skewed join with the manual repartition: 1,031 partitions read**
+
+![Query profile with 1,024 partitions written and 1,031 read](screenshots/07_profile_baseline.png)
+
+**The same join without it: 17 partitions read**
+
+![Query profile with 1,024 partitions written and 17 read](screenshots/08_profile_optimized.png)
 
 ## How it works
 
@@ -126,13 +182,13 @@ pytest -q tests/test_logic.py     # one second, no Spark
 ## What this project proves
 
 - Each speedup above was measured, and both versions gave the same result.
-- The reason for each one can be read in a plan or a stage metric.
+- Most of the reasons can be read in a plan, a stage metric or the query history. Where the cause was not checked, the text does not give one.
 - Changes that did not help are reported too.
 
 ## What this project does not prove
 
-- **Speed at enterprise scale.** The data fits on one machine, and one machine has no network between executors.
-- **That these ratios carry over.** They depend on data size, cores, file layout and Spark version.
+- **Speed at enterprise scale.** 30 million rows is small, and Free Edition compute is small too.
+- **That these ratios carry over.** The two runs here already differ a lot. Ratios depend on data size, cores, file layout and engine.
 - **Cost savings.** No bill was measured.
 
 ## More detail

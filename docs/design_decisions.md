@@ -10,7 +10,7 @@
 
 **5. The skew variants all use a sort-merge join.** Spark might pick different joins otherwise, and the comparison would then measure the join and not the skew.
 
-**6. A repartition on the join key blocks AQE's skew handling.** AQE splits large partitions only in shuffles it planned itself. A test lowers the thresholds and checks the final plan: the join is split without the manual repartition and not split with it.
+**6. A repartition on the join key blocks AQE's skew handling.** AQE splits large partitions only in shuffles it planned itself. A test lowers the thresholds and checks the final plan: the join is split without the manual repartition and not split with it. This is open-source Spark 4.2.0. The Databricks query profiles suggest the hot partition was split in both versions there, and that the repartition did harm by stopping Spark from combining small partitions.
 
 **7. AQE's default threshold matters.** A partition must be larger than 256 MB, and well above the median, before AQE splits it. The hot partition in the local run is below that, so AQE left it alone. The threshold was not lowered to get a better result.
 
@@ -29,6 +29,8 @@
 
 ## Limitations
 
+- Runs shorter than about a second, such as the small-files test on Databricks, are mostly fixed overhead. Their ratios say little about longer jobs.
+- Query history is matched to runs by start time, so it covers only the three experiments with longer runs. Its shuffle column was zero although the query profile shows 1.40 GB shuffled, all of it read locally, so that column is not used.
 - Local mode runs everything in one process. Shuffles never cross a network, so they look cheaper than on a cluster.
 - Runs are warm. A first run after a cluster starts would be slower.
 - Serverless compute may add or remove capacity between runs, and there is no way to pin it. Differences there need more caution than local ones.
