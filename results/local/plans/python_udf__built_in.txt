@@ -1,0 +1,52 @@
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- Sort (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- Exchange (4)
+            +- HashAggregate (3)
+               +- Project (2)
+                  +- Scan parquet spark_catalog.sparklab.transactions (1)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [3]: [amount#22000, country#22001, channel#22002]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+ReadSchema: struct<amount:decimal(12,2),country:string,channel:string>
+
+(2) Project
+Output [2]: [amount#22000, CASE WHEN isnull(cast((amount#22000 * 100) as bigint)) THEN UNKNOWN WHEN ((cast((amount#22000 * 100) as bigint) >= 400000) AND NOT country#22001 IN (SG,AE)) THEN HIGH WHEN ((channel#22002 = ONLINE) AND (cast((amount#22000 * 100) as bigint) >= 100000)) THEN MEDIUM ELSE LOW END AS risk_band#22005]
+Input [3]: [amount#22000, country#22001, channel#22002]
+
+(3) HashAggregate
+Input [2]: [amount#22000, risk_band#22005]
+Keys [1]: [risk_band#22005]
+Functions [2]: [partial_count(1), partial_sum(amount#22000)]
+Aggregate Attributes [3]: [count#22091L, sum#22092, isEmpty#22093]
+Results [4]: [risk_band#22005, count#22094L, sum#22095, isEmpty#22096]
+
+(4) Exchange
+Input [4]: [risk_band#22005, count#22094L, sum#22095, isEmpty#22096]
+Arguments: hashpartitioning(risk_band#22005, 200), ENSURE_REQUIREMENTS, [plan_id=17289]
+
+(5) HashAggregate
+Input [4]: [risk_band#22005, count#22094L, sum#22095, isEmpty#22096]
+Keys [1]: [risk_band#22005]
+Functions [2]: [count(1), sum(amount#22000)]
+Aggregate Attributes [2]: [count(1)#22011L, sum(amount#22000)#22012]
+Results [3]: [risk_band#22005, count(1)#22011L AS transactions#22007L, sum(amount#22000)#22012 AS amount#22008]
+
+(6) Exchange
+Input [3]: [risk_band#22005, transactions#22007L, amount#22008]
+Arguments: rangepartitioning(risk_band#22005 ASC NULLS FIRST, 200), ENSURE_REQUIREMENTS, [plan_id=17292]
+
+(7) Sort
+Input [3]: [risk_band#22005, transactions#22007L, amount#22008]
+Arguments: [risk_band#22005 ASC NULLS FIRST], true, 0
+
+(8) AdaptiveSparkPlan
+Output [3]: [risk_band#22005, transactions#22007L, amount#22008]
+Arguments: isFinalPlan=false
+
+

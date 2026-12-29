@@ -1,0 +1,118 @@
+== Physical Plan ==
+AdaptiveSparkPlan (20)
++- Sort (19)
+   +- Exchange (18)
+      +- SortAggregate (17)
+         +- Sort (16)
+            +- Exchange (15)
+               +- SortAggregate (14)
+                  +- Sort (13)
+                     +- Project (12)
+                        +- SortMergeJoin Inner (11)
+                           :- Sort (5)
+                           :  +- Exchange (4)
+                           :     +- Project (3)
+                           :        +- Filter (2)
+                           :           +- Scan parquet spark_catalog.sparklab.transactions (1)
+                           +- Sort (10)
+                              +- Exchange (9)
+                                 +- Generate (8)
+                                    +- Filter (7)
+                                       +- Scan parquet spark_catalog.sparklab.accounts (6)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [4]: [txn_id#9885L, account_id#9886L, amount#9889, description#9893]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(account_id)]
+ReadSchema: struct<txn_id:bigint,account_id:bigint,amount:decimal(12,2),description:string>
+
+(2) Filter
+Input [4]: [txn_id#9885L, account_id#9886L, amount#9889, description#9893]
+Condition : (isnotnull(account_id#9886L) AND CASE WHEN (account_id#9886L = 1) THEN isnotnull(cast(pmod(xxhash64(txn_id#9885L, 42), 16) as int)) ELSE true END)
+
+(3) Project
+Output [4]: [account_id#9886L, amount#9889, description#9893, CASE WHEN (account_id#9886L = 1) THEN cast(pmod(xxhash64(txn_id#9885L, 42), 16) as int) ELSE 0 END AS _salt#10031]
+Input [4]: [txn_id#9885L, account_id#9886L, amount#9889, description#9893]
+
+(4) Exchange
+Input [4]: [account_id#9886L, amount#9889, description#9893, _salt#10031]
+Arguments: hashpartitioning(account_id#9886L, _salt#10031, 200), ENSURE_REQUIREMENTS, [plan_id=5930]
+
+(5) Sort
+Input [4]: [account_id#9886L, amount#9889, description#9893, _salt#10031]
+Arguments: [account_id#9886L ASC NULLS FIRST, _salt#10031 ASC NULLS FIRST], false, 0
+
+(6) Scan parquet spark_catalog.sparklab.accounts
+Output [4]: [account_id#10026L, segment#10027, fee_rate#10029, holder_token#10030]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/accounts]
+PushedFilters: [IsNotNull(account_id)]
+ReadSchema: struct<account_id:bigint,segment:string,fee_rate:decimal(6,4),holder_token:string>
+
+(7) Filter
+Input [4]: [account_id#10026L, segment#10027, fee_rate#10029, holder_token#10030]
+Condition : isnotnull(account_id#10026L)
+
+(8) Generate
+Input [4]: [account_id#10026L, segment#10027, fee_rate#10029, holder_token#10030]
+Arguments: explode(CASE WHEN (account_id#10026L = 1) THEN org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b ELSE [0] END), [account_id#10026L, segment#10027, fee_rate#10029, holder_token#10030], false, [_salt#10034]
+
+(9) Exchange
+Input [5]: [account_id#10026L, segment#10027, fee_rate#10029, holder_token#10030, _salt#10034]
+Arguments: hashpartitioning(account_id#10026L, _salt#10034, 200), ENSURE_REQUIREMENTS, [plan_id=5931]
+
+(10) Sort
+Input [5]: [account_id#10026L, segment#10027, fee_rate#10029, holder_token#10030, _salt#10034]
+Arguments: [account_id#10026L ASC NULLS FIRST, _salt#10034 ASC NULLS FIRST], false, 0
+
+(11) SortMergeJoin
+Left keys [2]: [account_id#9886L, _salt#10031]
+Right keys [2]: [account_id#10026L, _salt#10034]
+Join type: Inner
+Join condition: None
+
+(12) Project
+Output [5]: [amount#9889, description#9893, segment#10027, fee_rate#10029, holder_token#10030]
+Input [9]: [account_id#9886L, amount#9889, description#9893, _salt#10031, account_id#10026L, segment#10027, fee_rate#10029, holder_token#10030, _salt#10034]
+
+(13) Sort
+Input [5]: [amount#9889, description#9893, segment#10027, fee_rate#10029, holder_token#10030]
+Arguments: [segment#10027 ASC NULLS FIRST], false, 0
+
+(14) SortAggregate
+Input [5]: [amount#9889, description#9893, segment#10027, fee_rate#10029, holder_token#10030]
+Keys [1]: [segment#10027]
+Functions [3]: [partial_count(1), partial_sum((amount#9889 * fee_rate#10029)), partial_max(concat(description#9893, holder_token#10030))]
+Aggregate Attributes [4]: [count#10194L, sum#10195, isEmpty#10196, max#10197]
+Results [5]: [segment#10027, count#10198L, sum#10199, isEmpty#10200, max#10201]
+
+(15) Exchange
+Input [5]: [segment#10027, count#10198L, sum#10199, isEmpty#10200, max#10201]
+Arguments: hashpartitioning(segment#10027, 200), ENSURE_REQUIREMENTS, [plan_id=5940]
+
+(16) Sort
+Input [5]: [segment#10027, count#10198L, sum#10199, isEmpty#10200, max#10201]
+Arguments: [segment#10027 ASC NULLS FIRST], false, 0
+
+(17) SortAggregate
+Input [5]: [segment#10027, count#10198L, sum#10199, isEmpty#10200, max#10201]
+Keys [1]: [segment#10027]
+Functions [3]: [count(1), sum((amount#9889 * fee_rate#10029)), max(concat(description#9893, holder_token#10030))]
+Aggregate Attributes [3]: [count(1)#10051L, sum((amount#9889 * fee_rate#10029))#10052, max(concat(description#9893, holder_token#10030))#10053]
+Results [4]: [segment#10027, count(1)#10051L AS transactions#10035L, sum((amount#9889 * fee_rate#10029))#10052 AS fees#10036, max(concat(description#9893, holder_token#10030))#10053 AS last_reference#10037]
+
+(18) Exchange
+Input [4]: [segment#10027, transactions#10035L, fees#10036, last_reference#10037]
+Arguments: rangepartitioning(segment#10027 ASC NULLS FIRST, 200), ENSURE_REQUIREMENTS, [plan_id=5944]
+
+(19) Sort
+Input [4]: [segment#10027, transactions#10035L, fees#10036, last_reference#10037]
+Arguments: [segment#10027 ASC NULLS FIRST], true, 0
+
+(20) AdaptiveSparkPlan
+Output [4]: [segment#10027, transactions#10035L, fees#10036, last_reference#10037]
+Arguments: isFinalPlan=false
+
+

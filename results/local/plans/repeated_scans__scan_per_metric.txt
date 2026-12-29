@@ -1,0 +1,298 @@
+== Physical Plan ==
+AdaptiveSparkPlan (46)
++- HashAggregate (45)
+   +- Exchange (44)
+      +- HashAggregate (43)
+         +- Project (42)
+            +- SortMergeJoin LeftOuter (41)
+               :- Project (31)
+               :  +- SortMergeJoin LeftOuter (30)
+               :     :- Project (22)
+               :     :  +- SortMergeJoin LeftOuter (21)
+               :     :     :- Project (13)
+               :     :     :  +- SortMergeJoin LeftOuter (12)
+               :     :     :     :- Sort (5)
+               :     :     :     :  +- HashAggregate (4)
+               :     :     :     :     +- Exchange (3)
+               :     :     :     :        +- HashAggregate (2)
+               :     :     :     :           +- Scan parquet spark_catalog.sparklab.transactions (1)
+               :     :     :     +- Sort (11)
+               :     :     :        +- HashAggregate (10)
+               :     :     :           +- Exchange (9)
+               :     :     :              +- HashAggregate (8)
+               :     :     :                 +- Filter (7)
+               :     :     :                    +- Scan parquet spark_catalog.sparklab.transactions (6)
+               :     :     +- Sort (20)
+               :     :        +- HashAggregate (19)
+               :     :           +- Exchange (18)
+               :     :              +- HashAggregate (17)
+               :     :                 +- Project (16)
+               :     :                    +- Filter (15)
+               :     :                       +- Scan parquet spark_catalog.sparklab.transactions (14)
+               :     +- Sort (29)
+               :        +- HashAggregate (28)
+               :           +- Exchange (27)
+               :              +- HashAggregate (26)
+               :                 +- Project (25)
+               :                    +- Filter (24)
+               :                       +- Scan parquet spark_catalog.sparklab.transactions (23)
+               +- Sort (40)
+                  +- HashAggregate (39)
+                     +- Exchange (38)
+                        +- HashAggregate (37)
+                           +- HashAggregate (36)
+                              +- Exchange (35)
+                                 +- HashAggregate (34)
+                                    +- Filter (33)
+                                       +- Scan parquet spark_catalog.sparklab.transactions (32)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [1]: [merchant_id#5265L]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+ReadSchema: struct<merchant_id:bigint>
+
+(2) HashAggregate
+Input [1]: [merchant_id#5265L]
+Keys [1]: [merchant_id#5265L]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#5702L]
+Results [2]: [merchant_id#5265L, count#5703L]
+
+(3) Exchange
+Input [2]: [merchant_id#5265L, count#5703L]
+Arguments: hashpartitioning(merchant_id#5265L, 200), ENSURE_REQUIREMENTS, [plan_id=947]
+
+(4) HashAggregate
+Input [2]: [merchant_id#5265L, count#5703L]
+Keys [1]: [merchant_id#5265L]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#5282L]
+Results [2]: [merchant_id#5265L, count(1)#5282L AS transactions#5272L]
+
+(5) Sort
+Input [2]: [merchant_id#5265L, transactions#5272L]
+Arguments: [merchant_id#5265L ASC NULLS FIRST], false, 0
+
+(6) Scan parquet spark_catalog.sparklab.transactions
+Output [2]: [merchant_id#5330L, amount#5332]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,amount:decimal(12,2)>
+
+(7) Filter
+Input [2]: [merchant_id#5330L, amount#5332]
+Condition : isnotnull(merchant_id#5330L)
+
+(8) HashAggregate
+Input [2]: [merchant_id#5330L, amount#5332]
+Keys [1]: [merchant_id#5330L]
+Functions [1]: [partial_sum(amount#5332)]
+Aggregate Attributes [2]: [sum#5704, isEmpty#5705]
+Results [3]: [merchant_id#5330L, sum#5706, isEmpty#5707]
+
+(9) Exchange
+Input [3]: [merchant_id#5330L, sum#5706, isEmpty#5707]
+Arguments: hashpartitioning(merchant_id#5330L, 200), ENSURE_REQUIREMENTS, [plan_id=949]
+
+(10) HashAggregate
+Input [3]: [merchant_id#5330L, sum#5706, isEmpty#5707]
+Keys [1]: [merchant_id#5330L]
+Functions [1]: [sum(amount#5332)]
+Aggregate Attributes [1]: [sum(amount#5332)#5294]
+Results [2]: [merchant_id#5330L, sum(amount#5332)#5294 AS amount#5284]
+
+(11) Sort
+Input [2]: [merchant_id#5330L, amount#5284]
+Arguments: [merchant_id#5330L ASC NULLS FIRST], false, 0
+
+(12) SortMergeJoin
+Left keys [1]: [merchant_id#5265L]
+Right keys [1]: [merchant_id#5330L]
+Join type: LeftOuter
+Join condition: None
+
+(13) Project
+Output [3]: [merchant_id#5265L, transactions#5272L, amount#5284]
+Input [4]: [merchant_id#5265L, transactions#5272L, merchant_id#5330L, amount#5284]
+
+(14) Scan parquet spark_catalog.sparklab.transactions
+Output [2]: [merchant_id#5340L, txn_type#5345]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(txn_type), EqualTo(txn_type,REFUND), IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,txn_type:string>
+
+(15) Filter
+Input [2]: [merchant_id#5340L, txn_type#5345]
+Condition : ((isnotnull(txn_type#5345) AND (txn_type#5345 = REFUND)) AND isnotnull(merchant_id#5340L))
+
+(16) Project
+Output [1]: [merchant_id#5340L]
+Input [2]: [merchant_id#5340L, txn_type#5345]
+
+(17) HashAggregate
+Input [1]: [merchant_id#5340L]
+Keys [1]: [merchant_id#5340L]
+Functions [1]: [partial_count(1)]
+Aggregate Attributes [1]: [count#5708L]
+Results [2]: [merchant_id#5340L, count#5709L]
+
+(18) Exchange
+Input [2]: [merchant_id#5340L, count#5709L]
+Arguments: hashpartitioning(merchant_id#5340L, 200), ENSURE_REQUIREMENTS, [plan_id=957]
+
+(19) HashAggregate
+Input [2]: [merchant_id#5340L, count#5709L]
+Keys [1]: [merchant_id#5340L]
+Functions [1]: [count(1)]
+Aggregate Attributes [1]: [count(1)#5305L]
+Results [2]: [merchant_id#5340L, count(1)#5305L AS refunds#5295L]
+
+(20) Sort
+Input [2]: [merchant_id#5340L, refunds#5295L]
+Arguments: [merchant_id#5340L ASC NULLS FIRST], false, 0
+
+(21) SortMergeJoin
+Left keys [1]: [merchant_id#5265L]
+Right keys [1]: [merchant_id#5340L]
+Join type: LeftOuter
+Join condition: None
+
+(22) Project
+Output [4]: [merchant_id#5265L, transactions#5272L, amount#5284, refunds#5295L]
+Input [5]: [merchant_id#5265L, transactions#5272L, amount#5284, merchant_id#5340L, refunds#5295L]
+
+(23) Scan parquet spark_catalog.sparklab.transactions
+Output [3]: [merchant_id#5350L, amount#5352, channel#5354]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(channel), EqualTo(channel,ONLINE), IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,amount:decimal(12,2),channel:string>
+
+(24) Filter
+Input [3]: [merchant_id#5350L, amount#5352, channel#5354]
+Condition : ((isnotnull(channel#5354) AND (channel#5354 = ONLINE)) AND isnotnull(merchant_id#5350L))
+
+(25) Project
+Output [2]: [merchant_id#5350L, amount#5352]
+Input [3]: [merchant_id#5350L, amount#5352, channel#5354]
+
+(26) HashAggregate
+Input [2]: [merchant_id#5350L, amount#5352]
+Keys [1]: [merchant_id#5350L]
+Functions [1]: [partial_sum(amount#5352)]
+Aggregate Attributes [2]: [sum#5710, isEmpty#5711]
+Results [3]: [merchant_id#5350L, sum#5712, isEmpty#5713]
+
+(27) Exchange
+Input [3]: [merchant_id#5350L, sum#5712, isEmpty#5713]
+Arguments: hashpartitioning(merchant_id#5350L, 200), ENSURE_REQUIREMENTS, [plan_id=964]
+
+(28) HashAggregate
+Input [3]: [merchant_id#5350L, sum#5712, isEmpty#5713]
+Keys [1]: [merchant_id#5350L]
+Functions [1]: [sum(amount#5352)]
+Aggregate Attributes [1]: [sum(amount#5352)#5316]
+Results [2]: [merchant_id#5350L, sum(amount#5352)#5316 AS online_amount#5306]
+
+(29) Sort
+Input [2]: [merchant_id#5350L, online_amount#5306]
+Arguments: [merchant_id#5350L ASC NULLS FIRST], false, 0
+
+(30) SortMergeJoin
+Left keys [1]: [merchant_id#5265L]
+Right keys [1]: [merchant_id#5350L]
+Join type: LeftOuter
+Join condition: None
+
+(31) Project
+Output [5]: [merchant_id#5265L, transactions#5272L, amount#5284, refunds#5295L, online_amount#5306]
+Input [6]: [merchant_id#5265L, transactions#5272L, amount#5284, refunds#5295L, merchant_id#5350L, online_amount#5306]
+
+(32) Scan parquet spark_catalog.sparklab.transactions
+Output [2]: [merchant_id#5360L, txn_date#5361]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,txn_date:date>
+
+(33) Filter
+Input [2]: [merchant_id#5360L, txn_date#5361]
+Condition : isnotnull(merchant_id#5360L)
+
+(34) HashAggregate
+Input [2]: [merchant_id#5360L, txn_date#5361]
+Keys [2]: [merchant_id#5360L, txn_date#5361]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [merchant_id#5360L, txn_date#5361]
+
+(35) Exchange
+Input [2]: [merchant_id#5360L, txn_date#5361]
+Arguments: hashpartitioning(merchant_id#5360L, txn_date#5361, 200), ENSURE_REQUIREMENTS, [plan_id=971]
+
+(36) HashAggregate
+Input [2]: [merchant_id#5360L, txn_date#5361]
+Keys [2]: [merchant_id#5360L, txn_date#5361]
+Functions: []
+Aggregate Attributes: []
+Results [2]: [merchant_id#5360L, txn_date#5361]
+
+(37) HashAggregate
+Input [2]: [merchant_id#5360L, txn_date#5361]
+Keys [1]: [merchant_id#5360L]
+Functions [1]: [partial_count(distinct txn_date#5361)]
+Aggregate Attributes [1]: [count(txn_date#5361)#5327L]
+Results [2]: [merchant_id#5360L, count#5716L]
+
+(38) Exchange
+Input [2]: [merchant_id#5360L, count#5716L]
+Arguments: hashpartitioning(merchant_id#5360L, 200), ENSURE_REQUIREMENTS, [plan_id=975]
+
+(39) HashAggregate
+Input [2]: [merchant_id#5360L, count#5716L]
+Keys [1]: [merchant_id#5360L]
+Functions [1]: [count(distinct txn_date#5361)]
+Aggregate Attributes [1]: [count(txn_date#5361)#5327L]
+Results [2]: [merchant_id#5360L, count(txn_date#5361)#5327L AS active_days#5317L]
+
+(40) Sort
+Input [2]: [merchant_id#5360L, active_days#5317L]
+Arguments: [merchant_id#5360L ASC NULLS FIRST], false, 0
+
+(41) SortMergeJoin
+Left keys [1]: [merchant_id#5265L]
+Right keys [1]: [merchant_id#5360L]
+Join type: LeftOuter
+Join condition: None
+
+(42) Project
+Output [6]: [merchant_id#5265L, transactions#5272L, amount#5284, coalesce(refunds#5295L, 0) AS refunds#5368L, coalesce(online_amount#5306, 0.00) AS online_amount#5369, active_days#5317L]
+Input [7]: [merchant_id#5265L, transactions#5272L, amount#5284, refunds#5295L, online_amount#5306, merchant_id#5360L, active_days#5317L]
+
+(43) HashAggregate
+Input [6]: [merchant_id#5265L, transactions#5272L, amount#5284, refunds#5368L, online_amount#5369, active_days#5317L]
+Keys: []
+Functions [7]: [partial_count(1), partial_sum(transactions#5272L), partial_sum(amount#5284), partial_sum(refunds#5368L), partial_sum(online_amount#5369), partial_sum(active_days#5317L), partial_sum(cast(xxhash64(merchant_id#5265L, transactions#5272L, amount#5284, refunds#5368L, online_amount#5369, active_days#5317L, 42) as decimal(38,0)))]
+Aggregate Attributes [10]: [count#5682L, sum#5683L, sum#5684, isEmpty#5685, sum#5686L, sum#5687, isEmpty#5688, sum#5689L, sum#5690, isEmpty#5691]
+Results [10]: [count#5692L, sum#5693L, sum#5694, isEmpty#5695, sum#5696L, sum#5697, isEmpty#5698, sum#5699L, sum#5700, isEmpty#5701]
+
+(44) Exchange
+Input [10]: [count#5692L, sum#5693L, sum#5694, isEmpty#5695, sum#5696L, sum#5697, isEmpty#5698, sum#5699L, sum#5700, isEmpty#5701]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=984]
+
+(45) HashAggregate
+Input [10]: [count#5692L, sum#5693L, sum#5694, isEmpty#5695, sum#5696L, sum#5697, isEmpty#5698, sum#5699L, sum#5700, isEmpty#5701]
+Keys: []
+Functions [7]: [count(1), sum(transactions#5272L), sum(amount#5284), sum(refunds#5368L), sum(online_amount#5369), sum(active_days#5317L), sum(cast(xxhash64(merchant_id#5265L, transactions#5272L, amount#5284, refunds#5368L, online_amount#5369, active_days#5317L, 42) as decimal(38,0)))]
+Aggregate Attributes [7]: [count(1)#5383L, sum(transactions#5272L)#5384L, sum(amount#5284)#5385, sum(refunds#5368L)#5386L, sum(online_amount#5369)#5387, sum(active_days#5317L)#5388L, sum(cast(xxhash64(merchant_id#5265L, transactions#5272L, amount#5284, refunds#5368L, online_amount#5369, active_days#5317L, 42) as decimal(38,0)))#5389]
+Results [7]: [count(1)#5383L AS merchants#5370L, sum(transactions#5272L)#5384L AS transactions#5371L, sum(amount#5284)#5385 AS amount#5372, sum(refunds#5368L)#5386L AS refunds#5373L, sum(online_amount#5369)#5387 AS online_amount#5374, sum(active_days#5317L)#5388L AS active_days#5375L, sum(cast(xxhash64(merchant_id#5265L, transactions#5272L, amount#5284, refunds#5368L, online_amount#5369, active_days#5317L, 42) as decimal(38,0)))#5389 AS checksum#5376]
+
+(46) AdaptiveSparkPlan
+Output [7]: [merchants#5370L, transactions#5371L, amount#5372, refunds#5373L, online_amount#5374, active_days#5375L, checksum#5376]
+Arguments: isFinalPlan=false
+
+

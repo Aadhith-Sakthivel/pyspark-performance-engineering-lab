@@ -1,0 +1,42 @@
+== Physical Plan ==
+AdaptiveSparkPlan (6)
++- SortAggregate (5)
+   +- SortAggregate (4)
+      +- Exchange (3)
+         +- Project (2)
+            +- Scan parquet spark_catalog.sparklab.transactions (1)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [3]: [txn_id#17870L, amount#17874, description#17878]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+ReadSchema: struct<txn_id:bigint,amount:decimal(12,2),description:string>
+
+(2) Project
+Output [2]: [amount#17874, substring(sha2(cast(sha2(cast(concat_ws(|, cast(txn_id#17870L as string), description#17878, cast(amount#17874 as string)) as binary), 512) as binary), 512), 1, 8) AS digest#17879]
+Input [3]: [txn_id#17870L, amount#17874, description#17878]
+
+(3) Exchange
+Input [2]: [amount#17874, digest#17879]
+Arguments: SinglePartition, REPARTITION_BY_NUM, [plan_id=14969]
+
+(4) SortAggregate
+Input [2]: [amount#17874, digest#17879]
+Keys: []
+Functions [4]: [partial_count(1), partial_sum(amount#17874), partial_min(digest#17879), partial_max(digest#17879)]
+Aggregate Attributes [5]: [count#17969L, sum#17970, isEmpty#17971, min#17972, max#17973]
+Results [5]: [count#17974L, sum#17975, isEmpty#17976, min#17977, max#17978]
+
+(5) SortAggregate
+Input [5]: [count#17974L, sum#17975, isEmpty#17976, min#17977, max#17978]
+Keys: []
+Functions [4]: [count(1), sum(amount#17874), min(digest#17879), max(digest#17879)]
+Aggregate Attributes [4]: [count(1)#17887L, sum(amount#17874)#17888, min(digest#17879)#17889, max(digest#17879)#17890]
+Results [4]: [count(1)#17887L AS transactions#17881L, sum(amount#17874)#17888 AS amount#17882, min(digest#17879)#17889 AS first_digest#17883, max(digest#17879)#17890 AS last_digest#17884]
+
+(6) AdaptiveSparkPlan
+Output [4]: [transactions#17881L, amount#17882, first_digest#17883, last_digest#17884]
+Arguments: isFinalPlan=false
+
+

@@ -1,0 +1,58 @@
+== Physical Plan ==
+AdaptiveSparkPlan (8)
++- HashAggregate (7)
+   +- Exchange (6)
+      +- HashAggregate (5)
+         +- HashAggregate (4)
+            +- Exchange (3)
+               +- HashAggregate (2)
+                  +- Scan parquet spark_catalog.sparklab.transactions (1)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [5]: [merchant_id#5883L, txn_date#5884, amount#5885, channel#5887, txn_type#5888]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+ReadSchema: struct<merchant_id:bigint,txn_date:date,amount:decimal(12,2),channel:string,txn_type:string>
+
+(2) HashAggregate
+Input [5]: [merchant_id#5883L, txn_date#5884, amount#5885, channel#5887, txn_type#5888]
+Keys [1]: [merchant_id#5883L]
+Functions [10]: [partial_count(1), partial_sum(amount#5885), partial_count(CASE WHEN (txn_type#5888 = REFUND) THEN 1 END), partial_sum(CASE WHEN (channel#5887 = ONLINE) THEN amount#5885 END), partial_bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 0) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), partial_bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 1) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), partial_bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 2) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), partial_bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 3) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), partial_bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 4) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), partial_bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 5) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)]
+Aggregate Attributes [12]: [count#6045L, sum#6046, isEmpty#6047, count#6048L, sum#6049, isEmpty#6050, bit_or#6051L, bit_or#6052L, bit_or#6053L, bit_or#6054L, bit_or#6055L, bit_or#6056L]
+Results [13]: [merchant_id#5883L, count#6057L, sum#6058, isEmpty#6059, count#6060L, sum#6061, isEmpty#6062, bit_or#6063L, bit_or#6064L, bit_or#6065L, bit_or#6066L, bit_or#6067L, bit_or#6068L]
+
+(3) Exchange
+Input [13]: [merchant_id#5883L, count#6057L, sum#6058, isEmpty#6059, count#6060L, sum#6061, isEmpty#6062, bit_or#6063L, bit_or#6064L, bit_or#6065L, bit_or#6066L, bit_or#6067L, bit_or#6068L]
+Arguments: hashpartitioning(merchant_id#5883L, 200), ENSURE_REQUIREMENTS, [plan_id=1060]
+
+(4) HashAggregate
+Input [13]: [merchant_id#5883L, count#6057L, sum#6058, isEmpty#6059, count#6060L, sum#6061, isEmpty#6062, bit_or#6063L, bit_or#6064L, bit_or#6065L, bit_or#6066L, bit_or#6067L, bit_or#6068L]
+Keys [1]: [merchant_id#5883L]
+Functions [10]: [count(1), sum(amount#5885), count(CASE WHEN (txn_type#5888 = REFUND) THEN 1 END), sum(CASE WHEN (channel#5887 = ONLINE) THEN amount#5885 END), bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 0) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 1) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 2) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 3) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 4) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END), bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 5) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)]
+Aggregate Attributes [10]: [count(1)#5909L, sum(amount#5885)#5910, count(CASE WHEN (txn_type#5888 = REFUND) THEN 1 END)#5911L, sum(CASE WHEN (channel#5887 = ONLINE) THEN amount#5885 END)#5912, bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 0) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5913L, bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 1) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5914L, bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 2) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5915L, bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 3) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5916L, bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 4) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5917L, bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 5) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5918L]
+Results [6]: [merchant_id#5883L, count(1)#5909L AS transactions#5890L, sum(amount#5885)#5910 AS amount#5891, count(CASE WHEN (txn_type#5888 = REFUND) THEN 1 END)#5911L AS refunds#5892L, coalesce(sum(CASE WHEN (channel#5887 = ONLINE) THEN amount#5885 END)#5912, 0.00) AS online_amount#5893, cast((((((coalesce(bit_count(bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 0) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5913L), 0) + coalesce(bit_count(bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 1) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5914L), 0)) + coalesce(bit_count(bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 2) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5915L), 0)) + coalesce(bit_count(bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 3) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5916L), 0)) + coalesce(bit_count(bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 4) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5917L), 0)) + coalesce(bit_count(bit_or(CASE WHEN (FLOOR((cast(datediff(txn_date#5884, 2026-01-01) as double) / 64.0)) = 5) THEN shiftleft(1, (datediff(txn_date#5884, 2026-01-01) % 64)) END)#5918L), 0)) as bigint) AS active_days#5920L]
+
+(5) HashAggregate
+Input [6]: [merchant_id#5883L, transactions#5890L, amount#5891, refunds#5892L, online_amount#5893, active_days#5920L]
+Keys: []
+Functions [7]: [partial_count(1), partial_sum(transactions#5890L), partial_sum(amount#5891), partial_sum(refunds#5892L), partial_sum(online_amount#5893), partial_sum(active_days#5920L), partial_sum(cast(xxhash64(merchant_id#5883L, transactions#5890L, amount#5891, refunds#5892L, online_amount#5893, active_days#5920L, 42) as decimal(38,0)))]
+Aggregate Attributes [10]: [count#6025L, sum#6026L, sum#6027, isEmpty#6028, sum#6029L, sum#6030, isEmpty#6031, sum#6032L, sum#6033, isEmpty#6034]
+Results [10]: [count#6035L, sum#6036L, sum#6037, isEmpty#6038, sum#6039L, sum#6040, isEmpty#6041, sum#6042L, sum#6043, isEmpty#6044]
+
+(6) Exchange
+Input [10]: [count#6035L, sum#6036L, sum#6037, isEmpty#6038, sum#6039L, sum#6040, isEmpty#6041, sum#6042L, sum#6043, isEmpty#6044]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1064]
+
+(7) HashAggregate
+Input [10]: [count#6035L, sum#6036L, sum#6037, isEmpty#6038, sum#6039L, sum#6040, isEmpty#6041, sum#6042L, sum#6043, isEmpty#6044]
+Keys: []
+Functions [7]: [count(1), sum(transactions#5890L), sum(amount#5891), sum(refunds#5892L), sum(online_amount#5893), sum(active_days#5920L), sum(cast(xxhash64(merchant_id#5883L, transactions#5890L, amount#5891, refunds#5892L, online_amount#5893, active_days#5920L, 42) as decimal(38,0)))]
+Aggregate Attributes [7]: [count(1)#5940L, sum(transactions#5890L)#5941L, sum(amount#5891)#5942, sum(refunds#5892L)#5943L, sum(online_amount#5893)#5944, sum(active_days#5920L)#5945L, sum(cast(xxhash64(merchant_id#5883L, transactions#5890L, amount#5891, refunds#5892L, online_amount#5893, active_days#5920L, 42) as decimal(38,0)))#5946]
+Results [7]: [count(1)#5940L AS merchants#5921L, sum(transactions#5890L)#5941L AS transactions#5922L, sum(amount#5891)#5942 AS amount#5923, sum(refunds#5892L)#5943L AS refunds#5924L, sum(online_amount#5893)#5944 AS online_amount#5925, sum(active_days#5920L)#5945L AS active_days#5926L, sum(cast(xxhash64(merchant_id#5883L, transactions#5890L, amount#5891, refunds#5892L, online_amount#5893, active_days#5920L, 42) as decimal(38,0)))#5946 AS checksum#5927]
+
+(8) AdaptiveSparkPlan
+Output [7]: [merchants#5921L, transactions#5922L, amount#5923, refunds#5924L, online_amount#5925, active_days#5926L, checksum#5927]
+Arguments: isFinalPlan=false
+
+

@@ -1,0 +1,83 @@
+== Physical Plan ==
+AdaptiveSparkPlan (13)
++- Sort (12)
+   +- Exchange (11)
+      +- HashAggregate (10)
+         +- Exchange (9)
+            +- HashAggregate (8)
+               +- Project (7)
+                  +- BroadcastHashJoin Inner BuildRight (6)
+                     :- Filter (2)
+                     :  +- Scan parquet spark_catalog.sparklab.transactions (1)
+                     +- BroadcastExchange (5)
+                        +- Filter (4)
+                           +- Scan parquet spark_catalog.sparklab.merchants (3)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [2]: [merchant_id#5456L, amount#5458]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,amount:decimal(12,2)>
+
+(2) Filter
+Input [2]: [merchant_id#5456L, amount#5458]
+Condition : isnotnull(merchant_id#5456L)
+
+(3) Scan parquet spark_catalog.sparklab.merchants
+Output [3]: [merchant_id#5450L, category#5452, merchant_fee#5453]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/merchants]
+PushedFilters: [IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,category:string,merchant_fee:decimal(6,4)>
+
+(4) Filter
+Input [3]: [merchant_id#5450L, category#5452, merchant_fee#5453]
+Condition : isnotnull(merchant_id#5450L)
+
+(5) BroadcastExchange
+Input [3]: [merchant_id#5450L, category#5452, merchant_fee#5453]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=910]
+
+(6) BroadcastHashJoin
+Left keys [1]: [merchant_id#5456L]
+Right keys [1]: [merchant_id#5450L]
+Join type: Inner
+Join condition: None
+
+(7) Project
+Output [3]: [amount#5458, category#5452, merchant_fee#5453]
+Input [5]: [merchant_id#5456L, amount#5458, merchant_id#5450L, category#5452, merchant_fee#5453]
+
+(8) HashAggregate
+Input [3]: [amount#5458, category#5452, merchant_fee#5453]
+Keys [1]: [category#5452]
+Functions [3]: [partial_count(1), partial_sum(amount#5458), partial_sum((amount#5458 * merchant_fee#5453))]
+Aggregate Attributes [5]: [count#5623L, sum#5624, isEmpty#5625, sum#5626, isEmpty#5627]
+Results [6]: [category#5452, count#5628L, sum#5629, isEmpty#5630, sum#5631, isEmpty#5632]
+
+(9) Exchange
+Input [6]: [category#5452, count#5628L, sum#5629, isEmpty#5630, sum#5631, isEmpty#5632]
+Arguments: hashpartitioning(category#5452, 200), ENSURE_REQUIREMENTS, [plan_id=915]
+
+(10) HashAggregate
+Input [6]: [category#5452, count#5628L, sum#5629, isEmpty#5630, sum#5631, isEmpty#5632]
+Keys [1]: [category#5452]
+Functions [3]: [count(1), sum(amount#5458), sum((amount#5458 * merchant_fee#5453))]
+Aggregate Attributes [3]: [count(1)#5480L, sum(amount#5458)#5481, sum((amount#5458 * merchant_fee#5453))#5482]
+Results [4]: [category#5452, count(1)#5480L AS transactions#5465L, sum(amount#5458)#5481 AS amount#5466, sum((amount#5458 * merchant_fee#5453))#5482 AS fees#5467]
+
+(11) Exchange
+Input [4]: [category#5452, transactions#5465L, amount#5466, fees#5467]
+Arguments: rangepartitioning(category#5452 ASC NULLS FIRST, 200), ENSURE_REQUIREMENTS, [plan_id=918]
+
+(12) Sort
+Input [4]: [category#5452, transactions#5465L, amount#5466, fees#5467]
+Arguments: [category#5452 ASC NULLS FIRST], true, 0
+
+(13) AdaptiveSparkPlan
+Output [4]: [category#5452, transactions#5465L, amount#5466, fees#5467]
+Arguments: isFinalPlan=false
+
+

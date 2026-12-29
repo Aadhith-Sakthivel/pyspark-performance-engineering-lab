@@ -1,0 +1,88 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- Sort (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Exchange (10)
+            +- HashAggregate (9)
+               +- Project (8)
+                  +- BroadcastHashJoin Inner BuildRight (7)
+                     :- Project (3)
+                     :  +- Filter (2)
+                     :     +- Scan parquet spark_catalog.sparklab.transactions (1)
+                     +- BroadcastExchange (6)
+                        +- Filter (5)
+                           +- Scan parquet spark_catalog.sparklab.merchants (4)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [3]: [merchant_id#32575L, txn_date#32576, amount#32577]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(txn_date), GreaterThanOrEqual(txn_date,2026-06-01), LessThan(txn_date,2026-07-01), IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,txn_date:date,amount:decimal(12,2)>
+
+(2) Filter
+Input [3]: [merchant_id#32575L, txn_date#32576, amount#32577]
+Condition : (((isnotnull(txn_date#32576) AND (txn_date#32576 >= 2026-06-01)) AND (txn_date#32576 < 2026-07-01)) AND isnotnull(merchant_id#32575L))
+
+(3) Project
+Output [2]: [merchant_id#32575L, amount#32577]
+Input [3]: [merchant_id#32575L, txn_date#32576, amount#32577]
+
+(4) Scan parquet spark_catalog.sparklab.merchants
+Output [2]: [merchant_id#32582L, category#32584]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/merchants]
+PushedFilters: [IsNotNull(merchant_id)]
+ReadSchema: struct<merchant_id:bigint,category:string>
+
+(5) Filter
+Input [2]: [merchant_id#32582L, category#32584]
+Condition : isnotnull(merchant_id#32582L)
+
+(6) BroadcastExchange
+Input [2]: [merchant_id#32582L, category#32584]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, false]),false), [plan_id=31319]
+
+(7) BroadcastHashJoin
+Left keys [1]: [merchant_id#32575L]
+Right keys [1]: [merchant_id#32582L]
+Join type: Inner
+Join condition: None
+
+(8) Project
+Output [2]: [amount#32577, category#32584]
+Input [4]: [merchant_id#32575L, amount#32577, merchant_id#32582L, category#32584]
+
+(9) HashAggregate
+Input [2]: [amount#32577, category#32584]
+Keys [1]: [category#32584]
+Functions [2]: [partial_count(1), partial_sum(amount#32577)]
+Aggregate Attributes [3]: [count#32744L, sum#32745, isEmpty#32746]
+Results [4]: [category#32584, count#32747L, sum#32748, isEmpty#32749]
+
+(10) Exchange
+Input [4]: [category#32584, count#32747L, sum#32748, isEmpty#32749]
+Arguments: hashpartitioning(category#32584, 200), ENSURE_REQUIREMENTS, [plan_id=31324]
+
+(11) HashAggregate
+Input [4]: [category#32584, count#32747L, sum#32748, isEmpty#32749]
+Keys [1]: [category#32584]
+Functions [2]: [count(1), sum(amount#32577)]
+Aggregate Attributes [2]: [count(1)#32602L, sum(amount#32577)#32603]
+Results [3]: [category#32584, count(1)#32602L AS transactions#32588L, sum(amount#32577)#32603 AS amount#32589]
+
+(12) Exchange
+Input [3]: [category#32584, transactions#32588L, amount#32589]
+Arguments: rangepartitioning(category#32584 ASC NULLS FIRST, 200), ENSURE_REQUIREMENTS, [plan_id=31327]
+
+(13) Sort
+Input [3]: [category#32584, transactions#32588L, amount#32589]
+Arguments: [category#32584 ASC NULLS FIRST], true, 0
+
+(14) AdaptiveSparkPlan
+Output [3]: [category#32584, transactions#32588L, amount#32589]
+Arguments: isFinalPlan=false
+
+

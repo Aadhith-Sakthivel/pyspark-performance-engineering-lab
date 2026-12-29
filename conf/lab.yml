@@ -1,0 +1,30 @@
+# Defaults target Databricks Free Edition. Tests and local runs override catalog and profile.
+catalog: workspace
+schema: sparklab
+profile: databricks
+seed: 20261229
+
+# Each variant runs `warmups` times without being recorded, then `repetitions` times with timing.
+warmups: 1
+repetitions: 5
+
+profiles:
+  test:                       # seconds, used by pytest
+    transactions: 20000
+    accounts: 2000
+    merchants: 200
+    small_files: 24
+  local:                      # a laptop with 4 cores and 8 GB free
+    transactions: 8000000
+    accounts: 1000000
+    merchants: 20000
+    small_files: 1500
+  databricks:                 # Free Edition serverless
+    transactions: 30000000
+    accounts: 3000000
+    merchants: 20000
+    small_files: 2000
+
+# Shape of the generated data
+hot_account_share: 0.5        # part of all transactions that belong to account 1
+duplicate_every: 100          # one in this many transactions is sent twice

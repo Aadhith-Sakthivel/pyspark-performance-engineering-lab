@@ -1,0 +1,23 @@
+flowchart LR
+  gen["Generator<br/>seeded hashes, no randomness"]
+  subgraph tables["Delta tables"]
+    tx["transactions<br/>half of the rows on one account"]
+    small["transactions_small_files"]
+    compact["transactions_compacted"]
+    dims["accounts, merchants"]
+  end
+  subgraph lab["Experiments"]
+    base["Baseline"]
+    alt["Alternative"]
+    opt["Optimized"]
+  end
+  harness["Harness<br/>warm-up, rotating order, timing"]
+  check{"Same result<br/>as the baseline?"}
+  stop["Run stops"]
+  runs["benchmark_runs"]
+  report["Report<br/>median, range, verdict"]
+  plans["Plans and operator counts"]
+  gen --> tables --> lab --> harness --> check
+  check -- no --> stop
+  check -- yes --> runs --> report
+  lab --> plans --> report

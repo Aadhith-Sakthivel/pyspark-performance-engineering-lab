@@ -1,0 +1,108 @@
+== Physical Plan ==
+AdaptiveSparkPlan (18)
++- Sort (17)
+   +- Exchange (16)
+      +- SortAggregate (15)
+         +- Sort (14)
+            +- Exchange (13)
+               +- SortAggregate (12)
+                  +- Sort (11)
+                     +- Project (10)
+                        +- SortMergeJoin Inner (9)
+                           :- Sort (4)
+                           :  +- Exchange (3)
+                           :     +- Filter (2)
+                           :        +- Scan parquet spark_catalog.sparklab.transactions (1)
+                           +- Sort (8)
+                              +- Exchange (7)
+                                 +- Filter (6)
+                                    +- Scan parquet spark_catalog.sparklab.accounts (5)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [3]: [account_id#9520L, amount#9523, description#9527]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+PushedFilters: [IsNotNull(account_id)]
+ReadSchema: struct<account_id:bigint,amount:decimal(12,2),description:string>
+
+(2) Filter
+Input [3]: [account_id#9520L, amount#9523, description#9527]
+Condition : isnotnull(account_id#9520L)
+
+(3) Exchange
+Input [3]: [account_id#9520L, amount#9523, description#9527]
+Arguments: hashpartitioning(account_id#9520L, 200), REPARTITION_BY_NUM, [plan_id=5621]
+
+(4) Sort
+Input [3]: [account_id#9520L, amount#9523, description#9527]
+Arguments: [account_id#9520L ASC NULLS FIRST], false, 0
+
+(5) Scan parquet spark_catalog.sparklab.accounts
+Output [4]: [account_id#9529L, segment#9530, fee_rate#9532, holder_token#9533]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/accounts]
+PushedFilters: [IsNotNull(account_id)]
+ReadSchema: struct<account_id:bigint,segment:string,fee_rate:decimal(6,4),holder_token:string>
+
+(6) Filter
+Input [4]: [account_id#9529L, segment#9530, fee_rate#9532, holder_token#9533]
+Condition : isnotnull(account_id#9529L)
+
+(7) Exchange
+Input [4]: [account_id#9529L, segment#9530, fee_rate#9532, holder_token#9533]
+Arguments: hashpartitioning(account_id#9529L, 200), ENSURE_REQUIREMENTS, [plan_id=5620]
+
+(8) Sort
+Input [4]: [account_id#9529L, segment#9530, fee_rate#9532, holder_token#9533]
+Arguments: [account_id#9529L ASC NULLS FIRST], false, 0
+
+(9) SortMergeJoin
+Left keys [1]: [account_id#9520L]
+Right keys [1]: [account_id#9529L]
+Join type: Inner
+Join condition: None
+
+(10) Project
+Output [5]: [amount#9523, description#9527, segment#9530, fee_rate#9532, holder_token#9533]
+Input [7]: [account_id#9520L, amount#9523, description#9527, account_id#9529L, segment#9530, fee_rate#9532, holder_token#9533]
+
+(11) Sort
+Input [5]: [amount#9523, description#9527, segment#9530, fee_rate#9532, holder_token#9533]
+Arguments: [segment#9530 ASC NULLS FIRST], false, 0
+
+(12) SortAggregate
+Input [5]: [amount#9523, description#9527, segment#9530, fee_rate#9532, holder_token#9533]
+Keys [1]: [segment#9530]
+Functions [3]: [partial_count(1), partial_sum((amount#9523 * fee_rate#9532)), partial_max(concat(description#9527, holder_token#9533))]
+Aggregate Attributes [4]: [count#9694L, sum#9695, isEmpty#9696, max#9697]
+Results [5]: [segment#9530, count#9698L, sum#9699, isEmpty#9700, max#9701]
+
+(13) Exchange
+Input [5]: [segment#9530, count#9698L, sum#9699, isEmpty#9700, max#9701]
+Arguments: hashpartitioning(segment#9530, 200), ENSURE_REQUIREMENTS, [plan_id=5630]
+
+(14) Sort
+Input [5]: [segment#9530, count#9698L, sum#9699, isEmpty#9700, max#9701]
+Arguments: [segment#9530 ASC NULLS FIRST], false, 0
+
+(15) SortAggregate
+Input [5]: [segment#9530, count#9698L, sum#9699, isEmpty#9700, max#9701]
+Keys [1]: [segment#9530]
+Functions [3]: [count(1), sum((amount#9523 * fee_rate#9532)), max(concat(description#9527, holder_token#9533))]
+Aggregate Attributes [3]: [count(1)#9551L, sum((amount#9523 * fee_rate#9532))#9552, max(concat(description#9527, holder_token#9533))#9553]
+Results [4]: [segment#9530, count(1)#9551L AS transactions#9535L, sum((amount#9523 * fee_rate#9532))#9552 AS fees#9536, max(concat(description#9527, holder_token#9533))#9553 AS last_reference#9537]
+
+(16) Exchange
+Input [4]: [segment#9530, transactions#9535L, fees#9536, last_reference#9537]
+Arguments: rangepartitioning(segment#9530 ASC NULLS FIRST, 200), ENSURE_REQUIREMENTS, [plan_id=5634]
+
+(17) Sort
+Input [4]: [segment#9530, transactions#9535L, fees#9536, last_reference#9537]
+Arguments: [segment#9530 ASC NULLS FIRST], true, 0
+
+(18) AdaptiveSparkPlan
+Output [4]: [segment#9530, transactions#9535L, fees#9536, last_reference#9537]
+Arguments: isFinalPlan=false
+
+

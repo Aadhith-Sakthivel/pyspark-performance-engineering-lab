@@ -1,0 +1,79 @@
+== Physical Plan ==
+AdaptiveSparkPlan (11)
++- HashAggregate (10)
+   +- Exchange (9)
+      +- HashAggregate (8)
+         +- HashAggregate (7)
+            +- Exchange (6)
+               +- HashAggregate (5)
+                  +- HashAggregate (4)
+                     +- Exchange (3)
+                        +- HashAggregate (2)
+                           +- Scan parquet spark_catalog.sparklab.transactions (1)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [5]: [merchant_id#5720L, txn_date#5721, amount#5722, channel#5724, txn_type#5725]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+ReadSchema: struct<merchant_id:bigint,txn_date:date,amount:decimal(12,2),channel:string,txn_type:string>
+
+(2) HashAggregate
+Input [5]: [merchant_id#5720L, txn_date#5721, amount#5722, channel#5724, txn_type#5725]
+Keys [2]: [merchant_id#5720L, txn_date#5721]
+Functions [4]: [partial_count(1), partial_sum(amount#5722), partial_count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END), partial_sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END)]
+Aggregate Attributes [4]: [count(1)#5741L, sum(amount#5722)#5742, count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END)#5743L, sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END)#5744]
+Results [8]: [merchant_id#5720L, txn_date#5721, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876]
+
+(3) Exchange
+Input [8]: [merchant_id#5720L, txn_date#5721, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876]
+Arguments: hashpartitioning(merchant_id#5720L, txn_date#5721, 200), ENSURE_REQUIREMENTS, [plan_id=1021]
+
+(4) HashAggregate
+Input [8]: [merchant_id#5720L, txn_date#5721, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876]
+Keys [2]: [merchant_id#5720L, txn_date#5721]
+Functions [4]: [merge_count(1), merge_sum(amount#5722), merge_count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END), merge_sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END)]
+Aggregate Attributes [4]: [count(1)#5741L, sum(amount#5722)#5742, count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END)#5743L, sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END)#5744]
+Results [8]: [merchant_id#5720L, txn_date#5721, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876]
+
+(5) HashAggregate
+Input [8]: [merchant_id#5720L, txn_date#5721, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876]
+Keys [1]: [merchant_id#5720L]
+Functions [5]: [merge_count(1), merge_sum(amount#5722), merge_count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END), merge_sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END), partial_count(distinct txn_date#5721)]
+Aggregate Attributes [5]: [count(1)#5741L, sum(amount#5722)#5742, count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END)#5743L, sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END)#5744, count(txn_date#5721)#5745L]
+Results [8]: [merchant_id#5720L, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876, count#5879L]
+
+(6) Exchange
+Input [8]: [merchant_id#5720L, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876, count#5879L]
+Arguments: hashpartitioning(merchant_id#5720L, 200), ENSURE_REQUIREMENTS, [plan_id=1025]
+
+(7) HashAggregate
+Input [8]: [merchant_id#5720L, count#5866L, sum#5869, isEmpty#5870, count#5872L, sum#5875, isEmpty#5876, count#5879L]
+Keys [1]: [merchant_id#5720L]
+Functions [5]: [count(1), sum(amount#5722), count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END), sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END), count(distinct txn_date#5721)]
+Aggregate Attributes [5]: [count(1)#5741L, sum(amount#5722)#5742, count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END)#5743L, sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END)#5744, count(txn_date#5721)#5745L]
+Results [6]: [merchant_id#5720L, count(1)#5741L AS transactions#5727L, sum(amount#5722)#5742 AS amount#5728, count(CASE WHEN (txn_type#5725 = REFUND) THEN 1 END)#5743L AS refunds#5729L, coalesce(sum(CASE WHEN (channel#5724 = ONLINE) THEN amount#5722 END)#5744, 0.00) AS online_amount#5730, count(txn_date#5721)#5745L AS active_days#5731L]
+
+(8) HashAggregate
+Input [6]: [merchant_id#5720L, transactions#5727L, amount#5728, refunds#5729L, online_amount#5730, active_days#5731L]
+Keys: []
+Functions [7]: [partial_count(1), partial_sum(transactions#5727L), partial_sum(amount#5728), partial_sum(refunds#5729L), partial_sum(online_amount#5730), partial_sum(active_days#5731L), partial_sum(cast(xxhash64(merchant_id#5720L, transactions#5727L, amount#5728, refunds#5729L, online_amount#5730, active_days#5731L, 42) as decimal(38,0)))]
+Aggregate Attributes [10]: [count#5845L, sum#5846L, sum#5847, isEmpty#5848, sum#5849L, sum#5850, isEmpty#5851, sum#5852L, sum#5853, isEmpty#5854]
+Results [10]: [count#5855L, sum#5856L, sum#5857, isEmpty#5858, sum#5859L, sum#5860, isEmpty#5861, sum#5862L, sum#5863, isEmpty#5864]
+
+(9) Exchange
+Input [10]: [count#5855L, sum#5856L, sum#5857, isEmpty#5858, sum#5859L, sum#5860, isEmpty#5861, sum#5862L, sum#5863, isEmpty#5864]
+Arguments: SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1029]
+
+(10) HashAggregate
+Input [10]: [count#5855L, sum#5856L, sum#5857, isEmpty#5858, sum#5859L, sum#5860, isEmpty#5861, sum#5862L, sum#5863, isEmpty#5864]
+Keys: []
+Functions [7]: [count(1), sum(transactions#5727L), sum(amount#5728), sum(refunds#5729L), sum(online_amount#5730), sum(active_days#5731L), sum(cast(xxhash64(merchant_id#5720L, transactions#5727L, amount#5728, refunds#5729L, online_amount#5730, active_days#5731L, 42) as decimal(38,0)))]
+Aggregate Attributes [7]: [count(1)#5760L, sum(transactions#5727L)#5761L, sum(amount#5728)#5762, sum(refunds#5729L)#5763L, sum(online_amount#5730)#5764, sum(active_days#5731L)#5765L, sum(cast(xxhash64(merchant_id#5720L, transactions#5727L, amount#5728, refunds#5729L, online_amount#5730, active_days#5731L, 42) as decimal(38,0)))#5766]
+Results [7]: [count(1)#5760L AS merchants#5747L, sum(transactions#5727L)#5761L AS transactions#5748L, sum(amount#5728)#5762 AS amount#5749, sum(refunds#5729L)#5763L AS refunds#5750L, sum(online_amount#5730)#5764 AS online_amount#5751, sum(active_days#5731L)#5765L AS active_days#5752L, sum(cast(xxhash64(merchant_id#5720L, transactions#5727L, amount#5728, refunds#5729L, online_amount#5730, active_days#5731L, 42) as decimal(38,0)))#5766 AS checksum#5753]
+
+(11) AdaptiveSparkPlan
+Output [7]: [merchants#5747L, transactions#5748L, amount#5749, refunds#5750L, online_amount#5751, active_days#5752L, checksum#5753]
+Arguments: isFinalPlan=false
+
+

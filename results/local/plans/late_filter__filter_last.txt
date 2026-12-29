@@ -1,0 +1,98 @@
+== Physical Plan ==
+AdaptiveSparkPlan (16)
++- Sort (15)
+   +- Exchange (14)
+      +- SortAggregate (13)
+         +- Sort (12)
+            +- Exchange (11)
+               +- SortAggregate (10)
+                  +- Sort (9)
+                     +- Project (8)
+                        +- Filter (7)
+                           +- SortAggregate (6)
+                              +- Sort (5)
+                                 +- Exchange (4)
+                                    +- SortAggregate (3)
+                                       +- Sort (2)
+                                          +- Scan parquet spark_catalog.sparklab.transactions (1)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions
+Output [5]: [txn_id#24132L, txn_date#24135, amount#24136, txn_type#24139, description#24140]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions]
+ReadSchema: struct<txn_id:bigint,txn_date:date,amount:decimal(12,2),txn_type:string,description:string>
+
+(2) Sort
+Input [5]: [txn_id#24132L, txn_date#24135, amount#24136, txn_type#24139, description#24140]
+Arguments: [txn_id#24132L ASC NULLS FIRST], false, 0
+
+(3) SortAggregate
+Input [5]: [txn_id#24132L, txn_date#24135, amount#24136, txn_type#24139, description#24140]
+Keys [1]: [txn_id#24132L]
+Functions [4]: [partial_first(txn_date#24135, false), partial_first(amount#24136, false), partial_first(txn_type#24139, false), partial_first(description#24140, false)]
+Aggregate Attributes [8]: [first#24259, valueSet#24260, first#24261, valueSet#24262, first#24263, valueSet#24264, first#24265, valueSet#24266]
+Results [9]: [txn_id#24132L, first#24267, valueSet#24268, first#24269, valueSet#24270, first#24271, valueSet#24272, first#24273, valueSet#24274]
+
+(4) Exchange
+Input [9]: [txn_id#24132L, first#24267, valueSet#24268, first#24269, valueSet#24270, first#24271, valueSet#24272, first#24273, valueSet#24274]
+Arguments: hashpartitioning(txn_id#24132L, 200), ENSURE_REQUIREMENTS, [plan_id=19254]
+
+(5) Sort
+Input [9]: [txn_id#24132L, first#24267, valueSet#24268, first#24269, valueSet#24270, first#24271, valueSet#24272, first#24273, valueSet#24274]
+Arguments: [txn_id#24132L ASC NULLS FIRST], false, 0
+
+(6) SortAggregate
+Input [9]: [txn_id#24132L, first#24267, valueSet#24268, first#24269, valueSet#24270, first#24271, valueSet#24272, first#24273, valueSet#24274]
+Keys [1]: [txn_id#24132L]
+Functions [4]: [first(txn_date#24135, false), first(amount#24136, false), first(txn_type#24139, false), first(description#24140, false)]
+Aggregate Attributes [4]: [first(txn_date#24135)()#24161, first(amount#24136)()#24163, first(txn_type#24139)()#24169, first(description#24140)()#24171]
+Results [4]: [first(txn_date#24135)()#24161 AS txn_date#24162, first(amount#24136)()#24163 AS amount#24164, first(txn_type#24139)()#24169 AS txn_type#24170, first(description#24140)()#24171 AS description#24172]
+
+(7) Filter
+Input [4]: [txn_date#24162, amount#24164, txn_type#24170, description#24172]
+Condition : (isnotnull(txn_date#24162) AND ((txn_date#24162 >= 2026-06-01) AND (txn_date#24162 < 2026-07-01)))
+
+(8) Project
+Output [3]: [amount#24164, txn_type#24170, description#24172]
+Input [4]: [txn_date#24162, amount#24164, txn_type#24170, description#24172]
+
+(9) Sort
+Input [3]: [amount#24164, txn_type#24170, description#24172]
+Arguments: [txn_type#24170 ASC NULLS FIRST], false, 0
+
+(10) SortAggregate
+Input [3]: [amount#24164, txn_type#24170, description#24172]
+Keys [1]: [txn_type#24170]
+Functions [3]: [partial_count(1), partial_sum(amount#24164), partial_max(description#24172)]
+Aggregate Attributes [4]: [count#24251L, sum#24252, isEmpty#24253, max#24254]
+Results [5]: [txn_type#24170, count#24255L, sum#24256, isEmpty#24257, max#24258]
+
+(11) Exchange
+Input [5]: [txn_type#24170, count#24255L, sum#24256, isEmpty#24257, max#24258]
+Arguments: hashpartitioning(txn_type#24170, 200), ENSURE_REQUIREMENTS, [plan_id=19263]
+
+(12) Sort
+Input [5]: [txn_type#24170, count#24255L, sum#24256, isEmpty#24257, max#24258]
+Arguments: [txn_type#24170 ASC NULLS FIRST], false, 0
+
+(13) SortAggregate
+Input [5]: [txn_type#24170, count#24255L, sum#24256, isEmpty#24257, max#24258]
+Keys [1]: [txn_type#24170]
+Functions [3]: [count(1), sum(amount#24164), max(description#24172)]
+Aggregate Attributes [3]: [count(1)#24154L, sum(amount#24164)#24155, max(description#24172)#24156]
+Results [4]: [txn_type#24170, count(1)#24154L AS transactions#24142L, sum(amount#24164)#24155 AS amount#24143, max(description#24172)#24156 AS last_reference#24144]
+
+(14) Exchange
+Input [4]: [txn_type#24170, transactions#24142L, amount#24143, last_reference#24144]
+Arguments: rangepartitioning(txn_type#24170 ASC NULLS FIRST, 200), ENSURE_REQUIREMENTS, [plan_id=19267]
+
+(15) Sort
+Input [4]: [txn_type#24170, transactions#24142L, amount#24143, last_reference#24144]
+Arguments: [txn_type#24170 ASC NULLS FIRST], true, 0
+
+(16) AdaptiveSparkPlan
+Output [4]: [txn_type#24170, transactions#24142L, amount#24143, last_reference#24144]
+Arguments: isFinalPlan=false
+
+

@@ -1,0 +1,47 @@
+== Physical Plan ==
+AdaptiveSparkPlan (7)
++- Sort (6)
+   +- Exchange (5)
+      +- HashAggregate (4)
+         +- Exchange (3)
+            +- HashAggregate (2)
+               +- Scan parquet spark_catalog.sparklab.transactions_small_files (1)
+
+
+(1) Scan parquet spark_catalog.sparklab.transactions_small_files
+Output [2]: [amount#20151, country#20152]
+Batched: true
+Location: PreparedDeltaFileIndex [file:<lab>/warehouse/sparklab.db/transactions_small_files]
+ReadSchema: struct<amount:decimal(12,2),country:string>
+
+(2) HashAggregate
+Input [2]: [amount#20151, country#20152]
+Keys [1]: [country#20152]
+Functions [2]: [partial_count(1), partial_sum(amount#20151)]
+Aggregate Attributes [3]: [count#20248L, sum#20249, isEmpty#20250]
+Results [4]: [country#20152, count#20251L, sum#20252, isEmpty#20253]
+
+(3) Exchange
+Input [4]: [country#20152, count#20251L, sum#20252, isEmpty#20253]
+Arguments: hashpartitioning(country#20152, 200), ENSURE_REQUIREMENTS, [plan_id=15969]
+
+(4) HashAggregate
+Input [4]: [country#20152, count#20251L, sum#20252, isEmpty#20253]
+Keys [1]: [country#20152]
+Functions [2]: [count(1), sum(amount#20151)]
+Aggregate Attributes [2]: [count(1)#20167L, sum(amount#20151)#20168]
+Results [3]: [country#20152, count(1)#20167L AS transactions#20156L, sum(amount#20151)#20168 AS amount#20157]
+
+(5) Exchange
+Input [3]: [country#20152, transactions#20156L, amount#20157]
+Arguments: rangepartitioning(country#20152 ASC NULLS FIRST, 200), ENSURE_REQUIREMENTS, [plan_id=15972]
+
+(6) Sort
+Input [3]: [country#20152, transactions#20156L, amount#20157]
+Arguments: [country#20152 ASC NULLS FIRST], true, 0
+
+(7) AdaptiveSparkPlan
+Output [3]: [country#20152, transactions#20156L, amount#20157]
+Arguments: isFinalPlan=false
+
+
