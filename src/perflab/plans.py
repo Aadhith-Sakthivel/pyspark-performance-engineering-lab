@@ -15,7 +15,6 @@ OPERATORS = (
     "BroadcastHashJoin",
     "ShuffledHashJoin",
     "Exchange",
-    "ShuffleExchangeSink",
     "BroadcastExchange",
     "ReusedExchange",
     "Sort",
@@ -40,6 +39,8 @@ def operator_counts(plan: str) -> dict[str, int]:
         name = re.sub(r"^[\s:+\-|*]*(\(\d+\)\s*)?", "", line)
         name = re.split(r"[\s(\[]", name, maxsplit=1)[0]
         name = name.removeprefix("Photon")
+        if name == "ShuffleExchangeSink":  # Photon's name for the writing side of an exchange
+            name = "Exchange"
         if name.endswith("Scan") or name == "Scan":
             name = "Scan"
         if name in OPERATORS:
@@ -49,11 +50,13 @@ def operator_counts(plan: str) -> dict[str, int]:
 
 def tree_lines(plan: str) -> list[str]:
     """The operator tree, without the per-operator details that follow it."""
-    lines = []
+    lines, executed = [], False
     for line in plan.splitlines():
         if re.match(r"^\(\d+\) ", line):  # details start here in formatted mode
             break
-        if "== Initial Plan ==" in line:  # keep the final plan only
+        if "== Final Plan ==" in line or "== Current Plan ==" in line:
+            executed = True
+        if executed and "== Initial Plan ==" in line:  # keep the plan that ran
             break
         lines.append(line)
     return lines

@@ -107,6 +107,23 @@ Arguments: hashpartitioning
     assert counts == {"BroadcastHashJoin": 1, "Exchange": 1, "Scan": 1, "Sort": 1, "SortMergeJoin": 1}
 
 
+def test_operator_counts_read_a_databricks_plan_that_has_not_run():
+    plan = """== Physical Plan ==
+AdaptiveSparkPlan (9)
++- == Initial Plan ==
+   ColumnarToRow (8)
+   +- PhotonResultStage (7)
+      +- PhotonGroupingAgg (6)
+         +- PhotonShuffleExchangeSource (5)
+            +- PhotonShuffleMapStage (4)
+               +- PhotonShuffleExchangeSink (3)
+                  +- PhotonScan parquet workspace.x (1)
+
+(1) PhotonScan parquet workspace.x
+"""
+    assert operator_counts(plan) == {"Exchange": 1, "Scan": 1}
+
+
 def test_normalise_removes_expression_ids():
     assert normalise("a#12L + b#3, [plan_id=45]") == normalise("a#99L + b#7, [plan_id=1]")
 
