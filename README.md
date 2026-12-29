@@ -15,7 +15,6 @@ A fictional payments company has a transaction pipeline that takes too long, alt
 
 ## Results
 
-<!-- databricks-results -->
 ### Local run
 
 Run on 29 December 2026 in Spark local mode with 4 cores and 8.08 million transactions. Each variant ran five times after a warm-up. The verdict is "faster" only if its slowest run beat the baseline's fastest run.
