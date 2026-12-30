@@ -196,4 +196,3 @@ pytest -q tests/test_logic.py     # one second, no Spark
 - [Design decisions and limitations](docs/design_decisions.md)
 - [Data dictionary](docs/data_dictionary.md)
 - [Sample queries](sql/sample_queries.sql)
-- [Interview questions with answers](docs/interview_questions.md)
